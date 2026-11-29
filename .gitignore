@@ -424,3 +424,11 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ---- Node / DigitalMenu ----
+node_modules/
+dist/
+data/
+.env
+*.log
+.DS_Store
