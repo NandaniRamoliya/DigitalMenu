@@ -77,7 +77,7 @@ npm run dev
 ```
 
 * Web app (Vite, hot reload): http://localhost:5173
-* API: http://localhost:3000
+* API: http://localhost:4610 (change it with `PORT` in `.env`)
 
 Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. If you didn't set them, the defaults are `admin@digitalmenu.local` / `admin123` (change these).
 

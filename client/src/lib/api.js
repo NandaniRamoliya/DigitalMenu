@@ -5,7 +5,18 @@ async function request(method, url, body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(url, opts);
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch {
+    throw new Error('Cannot reach the DigitalMenu server. Check your connection and that the server is running.');
+  }
+  if (url.startsWith('/api/') && res.headers.get('X-App') !== 'digitalmenu') {
+    throw new Error(res.status === 502 || res.status === 504
+      ? 'The DigitalMenu API server is not running. Start it with "npm run dev" and check the terminal for errors.'
+      : `Another program answered instead of the DigitalMenu API (HTTP ${res.status}). `
+        + 'Something else is using the API port — stop it or change PORT in .env, then restart "npm run dev".');
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { status: res.status });
   return data;

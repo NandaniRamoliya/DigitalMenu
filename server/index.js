@@ -19,7 +19,9 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 app.use(loadUser);
 
-app.get('/api/health', (_req, res) => res.json({ ok: true }));
+// Lets the web app detect when some other program is answering on the API port.
+app.use('/api', (_req, res, next) => { res.set('X-App', 'digitalmenu'); next(); });
+app.get('/api/health', (_req, res) => res.json({ ok: true, app: 'digitalmenu' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/menus', menuRoutes);
@@ -31,12 +33,19 @@ app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d', immutable: true,
 // Built frontend (npm run build). In development Vite serves it instead.
 const dist = path.join(ROOT, 'dist');
 if (fs.existsSync(dist)) {
-  const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  // Re-read when the file changes, so `npm run build` doesn't need a server restart.
+  let cached = { mtime: 0, html: '' };
+  const readIndex = () => {
+    const file = path.join(dist, 'index.html');
+    const { mtimeMs } = fs.statSync(file);
+    if (mtimeMs !== cached.mtime) cached = { mtime: mtimeMs, html: fs.readFileSync(file, 'utf8') };
+    return cached.html;
+  };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   app.use(express.static(dist, { index: false, maxAge: '1h' }));
   app.get('/{*splat}', (req, res) => {
-    let html = indexHtml;
+    let html = readIndex();
     // Nice link previews when a menu link is shared on WhatsApp/Instagram etc.
     const m = req.path.match(/^\/m\/([^/]+)/);
     const r = m && one(`SELECT name, tagline, cover, logo FROM restaurants WHERE slug = ? AND status = 'published'`, m[1]);
@@ -60,6 +69,14 @@ app.use((err, _req, res, _next) => {
   res.status(status).json({ error: status >= 500 ? 'Something went wrong' : err.message });
 });
 
-app.listen(config.port, () => {
-  console.log(`DigitalMenu running on http://localhost:${config.port}`);
+const server = app.listen(config.port, () => {
+  console.log(`DigitalMenu API running on http://localhost:${config.port}`);
+});
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`\nPort ${config.port} is already used by another program.`
+      + `\nStop that program, or set a different PORT in .env (e.g. PORT=4611) and restart.\n`);
+    process.exit(1);
+  }
+  throw err;
 });

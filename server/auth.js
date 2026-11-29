@@ -28,7 +28,7 @@ export function setSession(res, user) {
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: config.isProd && config.publicBaseUrl.startsWith('https'),
+    secure: config.publicBaseUrl.startsWith('https'),
     maxAge: 14 * 24 * 3600 * 1000,
   });
 }

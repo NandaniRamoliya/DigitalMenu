@@ -3,6 +3,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+const [major, minor] = process.versions.node.split('.').map(Number);
+if (major < 22 || (major === 22 && minor < 13)) {
+  console.error(`DigitalMenu needs Node.js 22.13 or newer (built-in SQLite). You have ${process.versions.node}.`);
+  process.exit(1);
+}
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, '..');
 
@@ -31,8 +37,8 @@ function loadSecret() {
 }
 
 export const config = {
-  port: Number(process.env.PORT || 3000),
-  isProd: process.env.NODE_ENV === 'production',
+  // Uncommon default so it doesn't collide with other local dev servers (3000/8000/8080).
+  port: Number(process.env.PORT || 4610),
   // Base URL customers reach the menus at; encoded into QR codes. Falls back to the request host.
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
   jwtSecret: loadSecret(),
