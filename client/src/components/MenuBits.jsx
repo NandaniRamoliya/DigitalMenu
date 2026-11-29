@@ -93,11 +93,45 @@ export function DietToggle({ diet, setDiet }) {
 
 export const scrollToCat = (id) => document.getElementById(`cat-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-/** Placeholder art for dishes without a photo: a colour derived from the name. */
-export function placeholderStyle(name) {
-  let h = 0;
-  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return { background: `linear-gradient(135deg, hsl(${h} 70% 62%), hsl(${(h + 40) % 360} 75% 48%))` };
+/** Dish photo, or a neutral cloche illustration when there is no photo yet (never fake food art). */
+export function DishImage({ item, className = '', children }) {
+  return (
+    <div className={`dish-img ${item.image ? '' : 'no-photo'} ${className}`}>
+      {item.image
+        ? <img src={item.image} alt={item.name} loading="lazy" decoding="async" />
+        : <svg viewBox="0 0 64 64" aria-hidden><path d="M8 46h48M12 46a20 20 0 0 1 40 0M32 22v-4m-3 0h6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>}
+      {children}
+    </div>
+  );
+}
+
+const RIBBONS = [
+  ['chef-special', "Chef's Special", '#ea7a10'],
+  ['bestseller', 'Bestseller', '#d92f3a'],
+  ['new', 'New', '#1d7fd1'],
+  ['vegan', 'Vegan', '#1f9d3a'],
+  ['jain', 'Jain', '#0d9488'],
+  ['spicy', 'Spicy', '#c2410c'],
+];
+/** The single most important highlight tag, shown as a corner ribbon. */
+export function Ribbon({ tags, className = '' }) {
+  const r = RIBBONS.find(([t]) => tags.includes(t));
+  return r ? <span className={`ribbon ${className}`} style={{ '--rb': r[2] }}>{r[1]}</span> : null;
+}
+
+const Flame = () => <svg viewBox="0 0 24 24" aria-hidden><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.2 1.5 1 2.5 2 3 0-3-1-5.5 1-8.5Z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>;
+const Clock = () => <svg viewBox="0 0 24 24" aria-hidden><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M12 9v4l2.5 2M9 3h6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
+
+export function MetaInfo({ item, pills }) {
+  const parts = [];
+  if (item.calories) parts.push(<span key="k" className="meta-part"><Flame />{item.calories} kcal</span>);
+  if (item.prepTime) parts.push(<span key="t" className="meta-part"><Clock />{item.prepTime} min</span>);
+  if (!parts.length) return null;
+  return <span className={pills ? 'meta-pills' : 'meta-info'}>{parts}</span>;
+}
+
+export function PhotoCredit({ item }) {
+  return item.imageCredit ? <p className="photo-credit">{item.imageCredit}</p> : null;
 }
 
 export function PoweredBy() {

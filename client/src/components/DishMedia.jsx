@@ -1,6 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { api } from '../lib/api.js';
 import { videoToFrames } from '../lib/videoFrames.js';
+import PhotoFinder from './PhotoFinder.jsx';
 
 const Dish360Viewer = lazy(() => import('./Dish360Viewer.jsx'));
 
@@ -10,6 +11,7 @@ export default function DishMedia({ menuId, item, onItem, show360 }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [preview, setPreview] = useState(false);
+  const [finder, setFinder] = useState(false);
   const refs = { image: useRef(), frames: useRef(), video: useRef(), model: useRef() };
 
   const run = async (label, fn) => {
@@ -41,9 +43,11 @@ export default function DishMedia({ menuId, item, onItem, show360 }) {
         <div className="stack-sm">
           <strong className="small">Dish photo</strong>
           <div className="row gap-sm wrap">
-            <button type="button" className="btn sm" onClick={() => refs.image.current.click()}>{item.image ? 'Replace' : 'Add photo'}</button>
+            <button type="button" className="btn sm" onClick={() => refs.image.current.click()}>{item.image ? 'Upload new' : 'Upload photo'}</button>
+            <button type="button" className="btn sm" onClick={() => setFinder(true)}>🔎 Find real photo</button>
             {item.image && <button type="button" className="btn sm ghost" onClick={() => run('', () => api.del(`${base}/image`))}>Remove</button>}
           </div>
+          {item.imageCredit && <span className="muted xsmall">{item.imageCredit}</span>}
         </div>
         <input ref={refs.image} type="file" accept="image/*" hidden onChange={onPick('image')} />
       </div>
@@ -72,6 +76,7 @@ export default function DishMedia({ menuId, item, onItem, show360 }) {
       )}
       {busy && <div className="alert info small">{busy}</div>}
       {error && <div className="alert error small">{error}</div>}
+      {finder && <PhotoFinder menuId={menuId} item={item} onItem={onItem} onClose={() => setFinder(false)} />}
       {preview && (
         <div className="modal-backdrop" onClick={() => setPreview(false)}>
           <div className="modal dark" onClick={(e) => e.stopPropagation()}>

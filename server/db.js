@@ -99,6 +99,17 @@ CREATE INDEX IF NOT EXISTS idx_items_restaurant ON items(restaurant_id, category
 CREATE INDEX IF NOT EXISTS idx_categories_restaurant ON categories(restaurant_id, position);
 `);
 
+// Additive migrations for databases created by earlier versions.
+function addColumn(table, column, ddl) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+}
+addColumn('categories', 'description', "TEXT NOT NULL DEFAULT ''");
+addColumn('categories', 'image', 'TEXT');
+addColumn('items', 'calories', 'INTEGER');
+addColumn('items', 'prep_time', 'INTEGER'); // minutes
+addColumn('items', 'image_credit', 'TEXT'); // attribution for photos found online
+
 // Jobs left "running" by a crash/restart can never finish.
 db.prepare(`UPDATE extraction_jobs SET status='failed', error='Server restarted during extraction'
             WHERE status='running'`).run();
@@ -133,6 +144,9 @@ export function serializeItem(row) {
     variants: parseJson(row.variants, []),
     tags: parseJson(row.tags, []),
     image: row.image,
+    imageCredit: row.image_credit || null,
+    calories: row.calories ?? null,
+    prepTime: row.prep_time ?? null,
     frames: parseJson(row.frames, []),
     model: row.model,
     available: !!row.available,
@@ -188,6 +202,10 @@ export function loadMenu(restaurantId, { publicOnly = false } = {}) {
     categories: cats.map((c) => ({
       id: c.id,
       name: c.name,
+      description: c.description || '',
+      // Category card photo: its own image, else the first dish photo in it.
+      image: c.image || items.find((i) => i.categoryId === c.id && i.image)?.image || null,
+      ownImage: c.image || null,
       position: c.position,
       items: items.filter((i) => i.categoryId === c.id),
     })),

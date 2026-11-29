@@ -64,7 +64,12 @@ try {
   const { restaurant } = ok(await call('owner', 'GET', '/api/panel/restaurant'));
   assert.equal(restaurant.id, menu.id);
   const chai = full.categories.flatMap((c) => c.items).find((i) => i.name === 'Masala Chai');
-  ok(await call('owner', 'PATCH', `/api/menus/${menu.id}/items/${chai.id}`, { price: 45, available: false }));
+  ok(await call('owner', 'PATCH', `/api/menus/${menu.id}/items/${chai.id}`, { price: 45, available: false, calories: 120, prepTime: 5 }));
+  const cat = full.categories[0];
+  ok(await call('owner', 'PATCH', `/api/menus/${menu.id}/categories/${cat.id}`, { description: 'Hot & fresh' }));
+  assert.equal(ok(await call('owner', 'GET', `/api/menus/${menu.id}/autofill-photos`)).job, null);
+  assert.equal((await call('owner', 'GET', `/api/menus/${menu.id}/photo-search`)).status, 400, 'empty photo search rejected');
+  assert.equal((await call('owner', 'POST', `/api/menus/${menu.id}/items/${chai.id}/image-from-url`, { url: 'https://evil.example.com/x.jpg' })).status, 400, 'only allowed photo hosts');
   ok(await call('owner', 'POST', `/api/menus/${menu.id}/offers`, { title: 'Happy hour', kind: 'percent', value: 20 }), 201);
   assert.equal((await call('owner', 'GET', '/api/menus')).status, 403, 'owner must not list all menus');
   assert.equal((await call('owner', 'POST', `/api/menus/${menu.id}/publish`)).status, 403, 'owner cannot publish');
@@ -79,6 +84,9 @@ try {
   assert.equal((await call('anon', 'GET', `/api/public/menus/${menu.slug}`)).status, 404, 'draft hidden from public');
   ok(await call('admin', 'POST', `/api/menus/${menu.id}/publish`));
   const pub = ok(await call('anon', 'GET', `/api/public/menus/${menu.slug}`));
+  const pubChai = pub.menu.categories.flatMap((c) => c.items).find((i) => i.name === 'Masala Chai');
+  assert.equal(pubChai.calories, 120); assert.equal(pubChai.prepTime, 5); assert.equal(pubChai.price, 45);
+  assert.equal(pub.menu.categories.find((c) => c.id === cat.id).description, 'Hot & fresh');
   assert.equal(pub.menu.offers.length, 1);
   assert.ok(pub.url.endsWith(`/m/${menu.slug}`));
   const png = await call('anon', 'GET', `/api/public/menus/${menu.slug}/qr.png`);

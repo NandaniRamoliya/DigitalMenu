@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Dish360Viewer from '../components/Dish360Viewer.jsx';
 import { createDishScene, webglAvailable } from '../lib/plateScene.js';
-import { Contact, DietDot, DietToggle, OffersStrip, PoweredBy, Price, TagBadges, placeholderStyle, scrollToCat, useMenuFilter } from '../components/MenuBits.jsx';
+import { Contact, DietDot, DietToggle, OffersStrip, PoweredBy, Price, TagBadges, DishImage, MetaInfo, PhotoCredit, scrollToCat, useMenuFilter } from '../components/MenuBits.jsx';
 
 /** Style 3 — 3D full: immersive dark menu, 3D hero plate, tilting cards, 360° dish viewer. */
 export default function Menu3D({ menu }) {
@@ -62,6 +62,8 @@ export default function Menu3D({ menu }) {
               {open.description && <p>{open.description}</p>}
               {!open.available && <p className="sold-label">Currently sold out</p>}
               <div className="d3-modal-price"><Price item={open} offers={offers} currency={menu.currency} /></div>
+              <MetaInfo item={open} pills />
+              <PhotoCredit item={open} />
             </div>
           </div>
         </div>
@@ -95,15 +97,14 @@ function TiltCard({ item, menu, offers, onOpen }) {
   return (
     <button ref={ref} className={`d3-card ${item.available ? '' : 'sold'}`} onPointerMove={move} onPointerLeave={leave} onClick={onOpen}>
       <div className="d3-card-glare" />
-      <div className="d3-plate" style={item.image ? { backgroundImage: `url(${item.image})` } : placeholderStyle(item.name)}>
-        {!item.image && <span>{item.name[0]}</span>}
-      </div>
+      <DishImage item={item} className="d3-plate" />
       <div className="d3-card-body">
         <span className="d3-badge">{has360 ? '↻ 360°' : '3D view'}</span>
         <h3><DietDot tags={item.tags} />{item.name}</h3>
         {item.description && <p>{item.description}</p>}
         <TagBadges tags={item.tags} />
         <Price item={item} offers={offers} currency={menu.currency} />
+        <MetaInfo item={item} />
         {!item.available && <span className="sold-label">Sold out</span>}
       </div>
     </button>

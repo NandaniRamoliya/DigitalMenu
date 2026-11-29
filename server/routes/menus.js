@@ -6,6 +6,7 @@ import { imageUpload, modelUpload, removeFile, removeRestaurantFiles, saveImage,
 import { availableEngines, startExtraction } from '../extract/index.js';
 import { TAGS } from '../extract/schema.js';
 import { menuUrl } from './public.js';
+import { downloadPhoto, getAutofillJob, photoSource, searchPhotos, startAutofill } from '../photos.js';
 
 const router = Router();
 const suffix = customAlphabet('abcdefghijkmnpqrstuvwxyz23456789', 5);
@@ -20,6 +21,7 @@ const cleanVariants = (v) => (Array.isArray(v) ? v : [])
   .slice(0, 8);
 const cleanTags = (v) => [...new Set((Array.isArray(v) ? v : []).filter((t) => TAGS.includes(t)))];
 const isStudio = (u) => u.role === 'admin' || u.role === 'staff';
+const intOrNull = (v) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
 
 function slugify(name) {
   const base = String(name).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'menu';
@@ -212,7 +214,8 @@ router.post('/:id/categories', requireMenuAccess, (req, res) => {
 
 router.patch('/:id/categories/:cid', requireMenuAccess, (req, res) => {
   const c = categoryOr404(req.params.id, req.params.cid);
-  run('UPDATE categories SET name = ? WHERE id = ?', str(req.body?.name, 80) || c.name, c.id);
+  run('UPDATE categories SET name = ?, description = ? WHERE id = ?', str(req.body?.name, 80) || c.name,
+    req.body?.description !== undefined ? str(req.body.description, 120) : c.description, c.id);
   touchRestaurant(req.params.id);
   res.json({ ok: true });
 });
@@ -223,6 +226,23 @@ router.delete('/:id/categories/:cid', requireMenuAccess, (req, res) => {
   run('DELETE FROM categories WHERE id = ?', c.id);
   touchRestaurant(req.params.id);
   res.json({ ok: true });
+});
+
+router.post('/:id/categories/:cid/image', requireMenuAccess, imageUpload.single('image'), async (req, res) => {
+  const c = categoryOr404(req.params.id, req.params.cid);
+  if (!req.file) throw httpError(400, 'No image received');
+  const url = await saveImage(req.params.id, 'dish', req.file.buffer);
+  removeFile(c.image);
+  run('UPDATE categories SET image = ? WHERE id = ?', url, c.id);
+  touchRestaurant(req.params.id);
+  res.json({ menu: fullMenu(req, req.params.id) });
+});
+
+router.delete('/:id/categories/:cid/image', requireMenuAccess, (req, res) => {
+  const c = categoryOr404(req.params.id, req.params.cid);
+  removeFile(c.image);
+  run('UPDATE categories SET image = NULL WHERE id = ?', c.id);
+  res.json({ menu: fullMenu(req, req.params.id) });
 });
 
 /** Body: { categories: [catId...], items: { [catId]: [itemId...] } } */
@@ -247,9 +267,9 @@ router.post('/:id/items', requireMenuAccess, (req, res) => {
   if (!name) throw httpError(400, 'Dish name required');
   const pos = one('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM items WHERE category_id = ?', cat.id).n;
   const { lastInsertRowid } = run(
-    `INSERT INTO items (restaurant_id, category_id, name, description, price, variants, tags, available, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO items (restaurant_id, category_id, name, description, price, variants, tags, available, position, calories, prep_time) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     req.params.id, cat.id, name, str(b.description, 500) || '', priceOf(b.price), JSON.stringify(cleanVariants(b.variants)),
-    JSON.stringify(cleanTags(b.tags)), b.available === false ? 0 : 1, pos,
+    JSON.stringify(cleanTags(b.tags)), b.available === false ? 0 : 1, pos, intOrNull(b.calories), intOrNull(b.prepTime),
   );
   touchRestaurant(req.params.id);
   res.status(201).json({ item: serializeItem(one('SELECT * FROM items WHERE id = ?', lastInsertRowid)) });
@@ -259,14 +279,17 @@ router.patch('/:id/items/:iid', requireMenuAccess, (req, res) => {
   const it = itemOr404(req.params.id, req.params.iid);
   const b = req.body || {};
   const categoryId = b.categoryId !== undefined ? categoryOr404(req.params.id, b.categoryId).id : it.category_id;
-  run(`UPDATE items SET name=?, description=?, price=?, variants=?, tags=?, available=?, category_id=? WHERE id=?`,
+  run(`UPDATE items SET name=?, description=?, price=?, variants=?, tags=?, available=?, category_id=?, calories=?, prep_time=? WHERE id=?`,
     str(b.name, 120) || it.name,
     b.description !== undefined ? str(b.description, 500) : it.description,
     b.price !== undefined ? priceOf(b.price) : it.price,
     b.variants !== undefined ? JSON.stringify(cleanVariants(b.variants)) : it.variants,
     b.tags !== undefined ? JSON.stringify(cleanTags(b.tags)) : it.tags,
     b.available !== undefined ? (b.available ? 1 : 0) : it.available,
-    categoryId, it.id);
+    categoryId,
+    b.calories !== undefined ? intOrNull(b.calories) : it.calories,
+    b.prepTime !== undefined ? intOrNull(b.prepTime) : it.prep_time,
+    it.id);
   touchRestaurant(req.params.id);
   res.json({ item: serializeItem(one('SELECT * FROM items WHERE id = ?', it.id)) });
 });
@@ -291,7 +314,7 @@ router.post('/:id/items/:iid/image', requireMenuAccess, imageUpload.single('imag
   if (!req.file) throw httpError(400, 'No image received');
   const url = await saveImage(req.params.id, 'dish', req.file.buffer);
   removeFile(it.image);
-  run('UPDATE items SET image = ? WHERE id = ?', url, it.id);
+  run('UPDATE items SET image = ?, image_credit = NULL WHERE id = ?', url, it.id);
   touchRestaurant(req.params.id);
   res.json({ item: serializeItem(one('SELECT * FROM items WHERE id = ?', it.id)) });
 });
@@ -299,8 +322,45 @@ router.post('/:id/items/:iid/image', requireMenuAccess, imageUpload.single('imag
 router.delete('/:id/items/:iid/image', requireMenuAccess, (req, res) => {
   const it = itemOr404(req.params.id, req.params.iid);
   removeFile(it.image);
-  run('UPDATE items SET image = NULL WHERE id = ?', it.id);
+  run('UPDATE items SET image = NULL, image_credit = NULL WHERE id = ?', it.id);
   res.json({ item: serializeItem(one('SELECT * FROM items WHERE id = ?', it.id)) });
+});
+
+// Real food photos found online (Pexels / Wikimedia Commons)
+router.get('/:id/photo-search', requireMenuAccess, async (req, res) => {
+  const q = str(req.query.q, 80);
+  if (!q) throw httpError(400, 'Type a dish name to search');
+  res.json({ source: photoSource(), photos: await searchPhotos(q, 12) });
+});
+
+async function saveFoundPhoto(restaurantId, itemRow, buffer, credit) {
+  const url = await saveImage(restaurantId, 'dish', buffer);
+  removeFile(itemRow.image);
+  run('UPDATE items SET image = ?, image_credit = ? WHERE id = ?', url, str(credit, 200), itemRow.id);
+}
+
+router.post('/:id/items/:iid/image-from-url', requireMenuAccess, async (req, res) => {
+  const it = itemOr404(req.params.id, req.params.iid);
+  await saveFoundPhoto(req.params.id, it, await downloadPhoto(String(req.body?.url || '')), req.body?.credit);
+  touchRestaurant(req.params.id);
+  res.json({ item: serializeItem(one('SELECT * FROM items WHERE id = ?', it.id)) });
+});
+
+/** Fill every dish that has no photo with the best real photo found for its name. */
+router.post('/:id/autofill-photos', requireMenuAccess, (req, res) => {
+  restaurantOr404(req.params.id);
+  const missing = all('SELECT * FROM items WHERE restaurant_id = ? AND image IS NULL ORDER BY category_id, position', req.params.id);
+  const rid = req.params.id;
+  const job = startAutofill(rid, missing, async (item, buffer, credit) => {
+    // Re-check: the dish may have been given a photo or deleted meanwhile.
+    const fresh = one('SELECT * FROM items WHERE id = ?', item.id);
+    if (fresh && !fresh.image) { await saveFoundPhoto(rid, fresh, buffer, credit); touchRestaurant(rid); }
+  });
+  res.status(202).json({ job });
+});
+
+router.get('/:id/autofill-photos', requireMenuAccess, (req, res) => {
+  res.json({ job: getAutofillJob(req.params.id) });
 });
 
 router.post('/:id/items/:iid/frames', requireMenuAccess, imageUpload.array('frames', 72), async (req, res) => {

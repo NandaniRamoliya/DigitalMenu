@@ -8,6 +8,7 @@ import MenuEditor from '../../components/MenuEditor.jsx';
 import OffersEditor from '../../components/OffersEditor.jsx';
 import BrandingEditor from '../../components/BrandingEditor.jsx';
 import ShareCard from '../../components/ShareCard.jsx';
+import PhotoAutofill from '../../components/PhotoAutofill.jsx';
 import { api } from '../../lib/api.js';
 
 const STEPS = [
@@ -110,6 +111,7 @@ function ExtractStep({ menu, setMenu, itemCount, next, back }) {
   const [engines, setEngines] = useState(null);
   const [engine, setEngine] = useState('');
   const [mode, setMode] = useState(itemCount ? 'append' : 'replace');
+  const [withPhotos, setWithPhotos] = useState(menu.template !== 'simple');
   const [job, setJob] = useState(null);
   const [error, setError] = useState('');
   const timer = useRef(null);
@@ -164,6 +166,10 @@ function ExtractStep({ menu, setMenu, itemCount, next, back }) {
             <label className="row gap-sm inline"><input type="radio" checked={mode === 'replace'} onChange={() => setMode('replace')} /> Replace existing dishes</label>
           </div>
         )}
+        <label className="row gap-sm inline small">
+          <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+          Also add real food photos for every dish (recommended for 2D Classic and 3D)
+        </label>
         {job?.status === 'running' && <Spinner label={`${job.progress || 'Working'}… this can take up to a minute for large menus.`} />}
         {job?.status === 'failed' && <div className="alert error">Extraction failed: {job.error}</div>}
         {job?.status === 'done' && (
@@ -171,6 +177,9 @@ function ExtractStep({ menu, setMenu, itemCount, next, back }) {
             ✓ Found {job.summary.items} dishes in {job.summary.categories} categories.
             {job.summary.detectedName && job.summary.detectedName !== menu.name && <> Menu says “{job.summary.detectedName}”.</>}
           </div>
+        )}
+        {job?.status === 'done' && withPhotos && (
+          <PhotoAutofill menu={menu} autoStart onDone={async () => setMenu((await api.get(`/api/menus/${menu.id}`)).menu)} />
         )}
         {error && <div className="alert error">{error}</div>}
         <div className="row gap end">

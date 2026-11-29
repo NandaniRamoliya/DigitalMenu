@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../lib/api.js';
 import { ALL_TAGS, TAG_META, money } from '../lib/pricing.js';
 import DishMedia from './DishMedia.jsx';
+import PhotoAutofill from './PhotoAutofill.jsx';
 
 /**
  * Category + dish editor shared by the company Studio and the restaurant owner Panel.
@@ -36,6 +37,8 @@ export default function MenuEditor({ menu, setMenu, show360 = menu.template === 
     await reload();
   });
   const renameCategory = guard(async (c, name) => { if (name && name !== c.name) { await api.patch(`${base}/categories/${c.id}`, { name }); await reload(); } });
+  const describeCategory = guard(async (c, description) => { if (description !== c.description) { await api.patch(`${base}/categories/${c.id}`, { description }); await reload(); } });
+  const categoryImage = guard(async (c, file) => { if (file) setMenu((await api.upload(`${base}/categories/${c.id}/image`, 'image', file)).menu); });
   const deleteCategory = guard(async (c) => {
     if (!confirm(`Delete "${c.name}" and its ${c.items.length} dishes?`)) return;
     await api.del(`${base}/categories/${c.id}`);
@@ -71,6 +74,7 @@ export default function MenuEditor({ menu, setMenu, show360 = menu.template === 
         <p className="muted small">{menu.categories.length} categories · {total} dishes</p>
         <input className="search" placeholder="Find a dish…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
+      <PhotoAutofill menu={menu} onDone={reload} />
       {error && <div className="alert error">{error}</div>}
 
       {menu.categories.map((cat, ci) => {
@@ -79,7 +83,14 @@ export default function MenuEditor({ menu, setMenu, show360 = menu.template === 
         return (
           <section key={cat.id} className="card editor-cat">
             <div className="editor-cat-head">
-              <input className="cat-name" defaultValue={cat.name} onBlur={(e) => renameCategory(cat, e.target.value.trim())} aria-label="Category name" />
+              <label className="cat-cover" title="Category card photo (defaults to the first dish photo)">
+                {cat.image ? <img src={cat.image} alt="" /> : <span>📷</span>}
+                <input type="file" accept="image/*" hidden onChange={(e) => { categoryImage(cat, e.target.files[0]); e.target.value = ''; }} />
+              </label>
+              <div className="grow stack-sm cat-fields">
+                <input className="cat-name" defaultValue={cat.name} onBlur={(e) => renameCategory(cat, e.target.value.trim())} aria-label="Category name" />
+                <input className="cat-desc" defaultValue={cat.description} placeholder="Short line, e.g. Hearty plates for every craving" onBlur={(e) => describeCategory(cat, e.target.value.trim())} aria-label="Category subtitle" />
+              </div>
               <div className="row gap-sm">
                 <button className="icon-btn" title="Move up" onClick={() => moveCategory(ci, -1)}>↑</button>
                 <button className="icon-btn" title="Move down" onClick={() => moveCategory(ci, 1)}>↓</button>
@@ -165,6 +176,8 @@ function ItemForm({ menu, item, show360, onSaved, onItem, onDelete, onCancel }) 
     variants: item.variants.length ? item.variants : [],
     tags: item.tags,
     categoryId: item.categoryId,
+    calories: item.calories ?? '',
+    prepTime: item.prepTime ?? '',
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -200,6 +213,10 @@ function ItemForm({ menu, item, show360, onSaved, onItem, onDelete, onCancel }) 
             {menu.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
         </label>
+      </div>
+      <div className="grid item-grid">
+        <label>Calories (kcal)<input type="number" min="0" inputMode="numeric" value={f.calories} onChange={set('calories')} placeholder="optional" /></label>
+        <label>Prep time (min)<input type="number" min="0" inputMode="numeric" value={f.prepTime} onChange={set('prepTime')} placeholder="optional" /></label>
       </div>
       <label>Description<textarea rows={2} value={f.description} onChange={set('description')} placeholder="Ingredients, taste, serving size…" /></label>
 

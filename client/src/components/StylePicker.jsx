@@ -16,13 +16,15 @@ export const STYLES = [
   },
   {
     id: '2d',
-    name: '2D Attractive',
+    name: '2D Classic',
     tag: 'Most popular',
-    desc: 'Colourful cards with dish photos, category tabs, search, veg filter and offer badges.',
+    desc: 'Elegant photo menu: category cards, sticky tabs, dish rows with real photos, ribbons, kcal/time and a dish sheet.',
     preview: (
       <div className="sp sp-2d">
-        <div className="sp-chips"><span /><span /><span /></div>
-        <div className="sp-cards"><span /><span /><span /><span /></div>
+        <i className="sp-script">Bistro</i>
+        <div className="sp-catcard"><span /></div>
+        <div className="sp-catcard b"><span /></div>
+        <div className="sp-catcard c"><span /></div>
       </div>
     ),
   },

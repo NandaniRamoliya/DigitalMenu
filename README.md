@@ -3,7 +3,7 @@
 Turn photos of a paper menu into a digital menu customers open by scanning a QR code.
 
 1. **Snap**: take photos of each menu page with the camera, or upload them.
-2. **Pick a style**: **Simple**, **2D Attractive** or **3D & 360°**.
+2. **Pick a style**: **Simple**, **2D Classic** or **3D & 360°**.
 3. **Generate**: dishes, prices, sizes (Half/Full, S/M/L), veg/non-veg marks and descriptions are read from the photos automatically.
 4. **Review and edit**: fix anything, then add dish photos, 360° videos and offers.
 5. **Publish**: you get a public link and a QR code (PNG, print-ready SVG, or a printable table card).
@@ -19,7 +19,7 @@ There is also a separate **Restaurant panel** module. The cafe or restaurant get
 | Style | What customers see | Needs |
 |---|---|---|
 | **Simple** | A clean, text-only list with dotted price lines. It feels like a printed menu and loads instantly. | Nothing extra |
-| **2D Attractive** | A hero banner, offer cards, sticky category tabs with scroll-spy, search, a Veg/Non-veg filter, photo cards and a dish detail sheet. | Dish photos are optional. Dishes without one get coloured placeholders. |
+| **2D Classic** | An elegant, photo-led menu. It opens on category cards where a photo fades into white. Inside are sticky category tabs, dish rows with a real photo, ribbons (Bestseller, Chef's Special, New, Vegan), price, kcal and prep time, and a bottom sheet with a large photo. It also has Veg/Non-veg, search, map, WhatsApp, share and "Call to order" buttons. | Real dish photos. Use "Auto-fill real photos" or upload your own. |
 | **3D & 360°** | A dark, immersive menu with a rotating 3D plate in the hero and cards that tilt in 3D. Tapping a dish opens a **360° viewer**. | Best with dish photos and 360° media |
 
 The 360° viewer picks the best source available for each dish:
@@ -29,6 +29,21 @@ The 360° viewer picks the best source available for each dish:
 3. **3D plate**: if the dish only has a normal photo, it is projected onto a 3D plate that customers can rotate.
 
 You can switch between styles at any time. The dishes stay the same; only the design changes.
+
+## Real food photos
+
+Menus look appetising with real photos, so the editor has three ways to get them:
+
+* **Auto-fill real photos**: one click finds a real photo for every dish that has none. You can also tick it on the Generate step, so a new menu gets photos straight after it is read.
+* **Find real photo** on a dish: search and pick from 12 real photos.
+* **Upload**: your own photo of the actual dish. This is always the best option.
+
+| Source | Setup | Notes |
+|---|---|---|
+| **Pexels** | `PEXELS_API_KEY` (free at pexels.com/api) | Studio-quality photos, free for commercial use. Recommended. |
+| **Wikimedia Commons** | nothing | Real photos under Creative Commons licences. The photographer and licence are stored and shown on the dish. Set `PHOTO_CONTACT` (your site or email) to get higher rate limits. |
+
+Dishes without a photo show a neutral cloche icon. Fake food art is never generated.
 
 ## Reading the menu photos
 
@@ -81,7 +96,7 @@ npm run dev
 
 Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`. If you didn't set them, the defaults are `admin@digitalmenu.local` / `admin123` (change these).
 
-Optional demo restaurant (3D style, with a 360° dish and offers), served at `/m/demo-spice-garden`:
+Optional demo restaurant, built from a real Indian hotel menu (7 categories, 27 dishes) with real food photos and offers. It is served at `/m/demo-spice-garden` and needs internet access for the photos:
 
 ```bash
 npm run seed:demo
