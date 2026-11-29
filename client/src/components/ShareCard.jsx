@@ -34,6 +34,13 @@ export default function ShareCard({ menu }) {
           <a className="btn ghost" href={`${qr}.svg?download=1`}>Download QR (SVG, for print)</a>
           <button className="btn ghost" onClick={print}>Print table card</button>
         </div>
+        {/^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(menu.url) && (
+          <div className="alert info small">
+            This link uses <b>localhost</b>, which only works on this computer — a phone scanning the QR can't open it.
+            To test on your phone (same Wi-Fi), open the studio using the <b>Network</b> address printed by <code>npm run dev</code>
+            (e.g. http://192.168.1.5:5173). For real customers, set <code>PUBLIC_BASE_URL</code> to your domain.
+          </div>
+        )}
         {menu.status !== 'published' && <div className="alert warn small">This menu is a draft — the link only works for your team until it is published.</div>}
       </div>
     </div>

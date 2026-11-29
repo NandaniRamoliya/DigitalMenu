@@ -12,7 +12,12 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       host: true,
-      proxy: { '/api': api, '/uploads': api },
+      // changeOrigin: false keeps the browser's Host header, so menu links and QR codes use the
+      // address you opened (localhost:5173, or your LAN IP for testing on a phone), not the API port.
+      proxy: {
+        '/api': { target: api, changeOrigin: false },
+        '/uploads': { target: api, changeOrigin: false },
+      },
     },
   };
 });

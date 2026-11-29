@@ -62,6 +62,15 @@ if (fs.existsSync(dist)) {
   });
 }
 
+// Development (no build yet): pages are served by Vite. Send page requests there, so a menu link or
+// QR code that points at the API port still opens the menu instead of "Cannot GET".
+if (!fs.existsSync(dist)) {
+  const devPort = process.env.DEV_CLIENT_PORT || 5173;
+  app.get('/{*splat}', (req, res) => {
+    res.redirect(302, `${req.protocol}://${req.hostname}:${devPort}${req.originalUrl}`);
+  });
+}
+
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => {
   const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : 500);
